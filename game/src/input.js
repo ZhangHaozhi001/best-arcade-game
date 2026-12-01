@@ -1,66 +1,80 @@
-// Ringguard 输入：键盘左右/A D 转圈，空格/鼠标左键开火，鼠标移动直接瞄角度。
-// R 立即重开，P 暂停，M 静音，Enter 开始。输入只产出纯数据，逻辑在 world.js。
-import { CENTER } from './config.js';
+// Ringguard 星环守卫 — 键盘 + 鼠标输入。
+// 暴露电平状态（按住）与边沿事件（刚按下）两套，main 按需取用。
 
-export function createInput() {
-  return {
-    keys: new Set(),
-    mouseX: 0,
-    mouseY: 0,
-    mouseDown: false,
-    mousePressed: false, // 本帧新按下的鼠标左键（用后由 main.js 清空）
-    mouseMoved: false,
-    pressed: new Set(), // 本帧新按下的键（用后由 main.js 清空）
-  };
-}
+import { CORE } from './config.js';
 
-export function attachInput(input, canvas) {
-  window.addEventListener('keydown', (event) => {
-    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(event.key)) {
-      event.preventDefault();
-    }
-    if (!event.repeat) input.pressed.add(event.key.toLowerCase());
-    input.keys.add(event.key.toLowerCase());
-  });
-  window.addEventListener('keyup', (event) => {
-    input.keys.delete(event.key.toLowerCase());
-  });
-  canvas.addEventListener('mousemove', (event) => {
+export function createInput(canvas) {
+  const held = new Set();
+  const pressedEdge = new Set();
+  const mouse = { x: 0, y: 0, down: false, downEdge: false, inside: false };
+
+  function canvasPoint(evt) {
     const rect = canvas.getBoundingClientRect();
-    input.mouseX = ((event.clientX - rect.left) / rect.width) * canvas.width;
-    input.mouseY = ((event.clientY - rect.top) / rect.height) * canvas.height;
-    input.mouseMoved = true;
-  });
-  canvas.addEventListener('mousedown', (event) => {
-    if (event.button === 0) {
-      input.mouseDown = true;
-      input.mousePressed = true;
-    }
-  });
-  window.addEventListener('mouseup', (event) => {
-    if (event.button === 0) input.mouseDown = false;
-  });
-  canvas.addEventListener('contextmenu', (event) => event.preventDefault());
-}
-
-/** 每帧交给 world.js 的输入：rotate -1/0/1，fire 是否开火，angle 鼠标瞄准角。 */
-export function readInput(input) {
-  let rotate = 0;
-  if (input.keys.has('arrowleft') || input.keys.has('a')) rotate -= 1;
-  if (input.keys.has('arrowright') || input.keys.has('d')) rotate += 1;
-  const fire = input.keys.has(' ') || input.mouseDown;
-  const out = { rotate, fire, angle: undefined };
-  if (input.mouseMoved && rotate === 0) {
-    out.angle = Math.atan2(input.mouseY - CENTER.y, input.mouseX - CENTER.x);
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+    return {
+      x: (evt.clientX - rect.left) * scaleX,
+      y: (evt.clientY - rect.top) * scaleY,
+    };
   }
-  return out;
-}
 
-export function wasPressed(input, key) {
-  return input.pressed.has(key);
-}
+  window.addEventListener('keydown', (evt) => {
+    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(evt.code)) {
+      evt.preventDefault();
+    }
+    if (!evt.repeat) pressedEdge.add(evt.code);
+    held.add(evt.code);
+  });
+  window.addEventListener('keyup', (evt) => held.delete(evt.code));
 
-export function clearPressed(input) {
-  input.pressed.clear();
-  input.mousePressed = false;
+  // 窗口失焦时清掉全部输入状态：按住空格/方向键时切走（Alt+Tab、弹窗抢焦点），
+  // 对应的 keyup 会在别的窗口发生而永远收不到，回来后飞船会自己转圈/开火停不下来；
+  // 鼠标同理，失焦时漏掉的 mouseup 会让开火一直按住。
+  window.addEventListener('blur', () => {
+    held.clear();
+    pressedEdge.clear();
+    mouse.down = false;
+    mouse.downEdge = false;
+  });
+
+  canvas.addEventListener('mousemove', (evt) => {
+    const p = canvasPoint(evt);
+    mouse.x = p.x; mouse.y = p.y; mouse.inside = true;
+  });
+  canvas.addEventListener('mousedown', (evt) => {
+    if (evt.button === 0) { mouse.down = true; mouse.downEdge = true; }
+  });
+  window.addEventListener('mouseup', (evt) => {
+    if (evt.button === 0) mouse.down = false;
+  });
+  canvas.addEventListener('mouseleave', () => { mouse.inside = false; });
+
+  return {
+    // -1 左转 / +1 右转 / 0 不转
+    turn() {
+      let t = 0;
+      if (held.has('ArrowLeft') || held.has('KeyA')) t -= 1;
+      if (held.has('ArrowRight') || held.has('KeyD')) t += 1;
+      return t;
+    },
+    firing() {
+      return held.has('Space') || mouse.down;
+    },
+    // 鼠标在画布内时给出瞄准角（相对核心），否则 null 表示跟随船头
+    aimAngle() {
+      if (!mouse.inside) return null;
+      return Math.atan2(mouse.y - CORE.y, mouse.x - CORE.x);
+    },
+    wasPressed(code) {
+      return pressedEdge.has(code);
+    },
+    mousePressed() {
+      return mouse.downEdge;
+    },
+    // 每帧末尾调用，清掉边沿状态
+    endFrame() {
+      pressedEdge.clear();
+      mouse.downEdge = false;
+    },
+  };
 }

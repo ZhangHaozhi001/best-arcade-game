@@ -1,28 +1,39 @@
-// Ringguard 本地试玩服务器：只服务 game/，打开 http://localhost:8080。
-// 游戏本身不依赖它——任何静态服务器都能跑，game/index.html 直接双击也行。
+// Ringguard 星环守卫 — 本地静态服务器：node serve.ts 后开 http://localhost:8080 试玩。
+
 import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
-import { extname, join } from 'node:path';
+import { readFileSync, existsSync, statSync } from 'node:fs';
+import { dirname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const here = fileURLToPath(new URL('.', import.meta.url));
-const types: Record<string, string> = {
-  '.html': 'text/html',
-  '.js': 'text/javascript',
-  '.css': 'text/css',
-  '.json': 'application/json',
+const root = join(dirname(fileURLToPath(import.meta.url)), 'game');
+const port = 8080;
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.svg': 'image/svg+xml',
 };
-const server = createServer(async (req, res) => {
-  const path = req.url === '/' ? '/index.html' : (req.url ?? '/index.html').split('?')[0];
-  try {
-    const body = await readFile(join(here, 'game', path));
-    res.writeHead(200, { 'content-type': types[extname(path)] ?? 'application/octet-stream' });
-    res.end(body);
-  } catch {
-    res.writeHead(404);
+
+createServer((req, res) => {
+  const url = new URL(req.url ?? '/', 'http://localhost');
+  let rel = normalize(decodeURIComponent(url.pathname)).replace(/^[/\\]+/, '');
+  if (rel === '' || rel === '.') rel = 'index.html';
+  const file = join(root, rel);
+  if (!file.startsWith(root) || !existsSync(file) || !statSync(file).isFile()) {
+    res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
     res.end('not found');
+    return;
   }
+  const dot = file.lastIndexOf('.');
+  const type = MIME[file.slice(dot).toLowerCase()] ?? 'application/octet-stream';
+  res.writeHead(200, { 'content-type': type });
+  res.end(readFileSync(file));
+}).listen(port, () => {
+  console.log('Ringguard 星环守卫 at http://localhost:' + port);
 });
-server.listen(8080, () => console.log('Ringguard at http://localhost:8080'));

@@ -1,43 +1,68 @@
-// Ringguard （星环守卫）调参表：所有玩法数值只在这里改，逻辑文件只读这些常量。
-export const VIEW = { width: 1280, height: 800 };
-export const CENTER = { x: 640, y: 400 };
-export const CORE_RADIUS = 46;
-export const ORBIT_RADIUS = 215;
-export const PLAYER_RADIUS = 16;
+// Ringguard 星环守卫 — 全部玩法数值集中在这里，调平衡只改这一处。
 
-export const PLAYER = {
-  angularSpeed: 3.4, // 绕环角速度（弧度/秒）
-  fireCooldown: 0.13, // 正常开火间隔（秒）
-  rapidCooldown: 0.06, // 急速射击间隔（秒）
-  rapidDuration: 6, // 急速射击持续（秒）
-  bulletSpeed: 780,
-  bulletRadius: 5,
+export const VIEW = {
+  width: 960,
+  height: 640,
 };
 
-export const CORE = { shields: 3, hitGrace: 0.9 };
-
-export const METEOR = {
-  spawnRadius: 560, // 出生点到核心的距离（贴近画面边缘，进场即入镜）
-  baseSpeed: 50, // 基础向心速度（像素/秒）
-  speedPerWave: 5.5, // 每波加速
-  countBase: 6, // 第 1 波数量
-  countPerWave: 3, // 每波递增数量
-  killRadius: 300, // 核心 300px 内击杀算险中求胜
-  dangerBonus: 2, // 险中求胜得分倍数
+export const CORE = {
+  x: VIEW.width / 2,
+  y: VIEW.height / 2,
+  radius: 34,          // 核心本体半径
+  hitRadius: 40,       // 陨星撞到这个距离算命中核心
+  maxShields: 3,       // 护盾面数，耗尽即 GAME OVER
+  dangerRadius: 120,   // 在这个半径内击杀算「贴近核心」，得分翻倍
 };
 
-// 每种陨星：半径、血量、基础分、速度倍率、颜色。
-export const KINDS = {
-  rock: { radius: 22, hp: 1, score: 10, speed: 1.0, color: '#ff9f43' },
-  shard: { radius: 11, hp: 1, score: 15, speed: 1.85, color: '#ff5e78' },
-  splitter: { radius: 30, hp: 3, score: 30, speed: 0.8, color: '#b388ff' },
-  comet: { radius: 16, hp: 2, score: 25, speed: 1.35, color: '#4dd0e1' },
-  star: { radius: 14, hp: 1, score: 50, speed: 0.55, color: '#ffd54f' },
+export const SHIP = {
+  orbitRadius: 92,     // 飞船绕核心的轨道半径
+  turnSpeed: 3.4,      // 键盘转圈角速度（弧度/秒）
+  radius: 11,          // 飞船判定半径
+  fireInterval: 0.15,  // 普通射击间隔（秒）
+  rapidInterval: 0.07, // 急速射击间隔（秒）
+  rapidDuration: 6,    // 金色急速星给的急速时长（秒）
 };
 
-export const COMBO_WINDOW = 2.0; // 连杀窗口（秒）
-export const COMBO_STEP = 0.1; // 每次连杀加 10% 分
-export const COMBO_MAX = 3.0; // 连杀倍率上限
-export const WAVE_CLEAR_BONUS = 250;
-export const WAVE_LULL = 1.4; // 波次间歇（秒）
-export const STEP = 1 / 60;
+export const BULLET = {
+  speed: 560,
+  radius: 3,
+  life: 1.4,           // 子弹存活秒数，超时消散
+};
+
+export const SCORE = {
+  rock: 10,
+  splitter: 25,
+  shard: 5,
+  comet: 30,
+  gold: 40,
+  waveClearBonus: 150, // 清完一波的奖励分基数，再乘波次
+  dangerMultiplier: 2, // 贴近核心击杀倍率
+  comboStep: 5,        // 每连杀这么多次，倍率 +1
+  comboMax: 5,         // 连杀倍率上限
+  comboWindow: 2.5,    // 连杀计数保鲜秒数，超时清零
+};
+
+// 每种陨星：半径、血量、基础速度（像素/秒，另乘波次系数）、颜色
+export const ROCKS = {
+  rock:     { radius: 17, hp: 1, speed: 34, fill: '#8d99ae', edge: '#edf2f4' },
+  splitter: { radius: 24, hp: 2, speed: 26, fill: '#9d4edd', edge: '#e0aaff' },
+  shard:    { radius: 9,  hp: 1, speed: 52, fill: '#c77dff', edge: '#f3e8ff' },
+  comet:    { radius: 14, hp: 1, speed: 44, fill: '#48cae4', edge: '#caf0f8' },
+  gold:     { radius: 13, hp: 1, speed: 74, fill: '#ffd60a', edge: '#fff3b0' },
+};
+
+export const WAVE = {
+  baseCount: 6,        // 第一波陨星数
+  countPerWave: 3,     // 每波递增
+  spawnRadius: 430,    // 生成点离核心的距离
+  speedGrowth: 0.10,   // 每波速度系数增幅
+  splitterFromWave: 2, // 分裂体从第几波出现
+  cometFromWave: 3,    // 蛇行彗星从第几波出现
+  goldChance: 0.09,    // 每颗生成时变成金色急速星的概率
+  restBetween: 2.2,    // 两波之间的休整秒数
+};
+
+export const COMET_WIGGLE = {
+  amplitude: 46,       // 蛇行摆幅（像素）
+  frequency: 2.6,      // 蛇行频率
+};
